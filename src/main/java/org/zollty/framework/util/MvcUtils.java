@@ -14,8 +14,10 @@ package org.zollty.framework.util;
 
 import java.io.Closeable;
 import java.io.Serializable;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +50,28 @@ public class MvcUtils {
     public static final MvcUtils.DateFormatUtil DATEFORMAT = new MvcUtils.DateFormatUtil();
     
     public static class PathUtil extends PathUtils {
+
+        /**
+         * 解码 URI（路径）中的 %XX 编码。requestURI 是未经容器解码的原始值，
+         * 路径变量（URIParam）和错误页展示的 URI 都需要还原。
+         * <p>
+         * 注意：路径中的 '+' 是字面量，会先保护起来避免被 URLDecoder 转成空格；
+         * 遇到非法编码序列（如孤立的 '%'）时按原值返回，不抛异常。
+         */
+        public static String decodeUriValue(String value) {
+            if (value == null || (value.indexOf('%') < 0 && value.indexOf('+') < 0)) {
+                return value;
+            }
+            try {
+                return URLDecoder.decode(value.replace("+", "%2B"), "UTF-8");
+            }
+            catch (UnsupportedEncodingException e) {
+                return value;
+            }
+            catch (IllegalArgumentException e) {
+                return value;
+            }
+        }
     }
     
     public static class StringUtil extends StringUtils {

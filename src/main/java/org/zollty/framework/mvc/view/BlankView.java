@@ -35,7 +35,7 @@ public class BlankView implements View {
             throws ServletException, IOException {
         PrintWriter writer = response.getWriter();
         try {
-            writer.close();
+            writer.flush();
         } finally {
             MvcUtils.IOUtil.closeIO(writer);
         }

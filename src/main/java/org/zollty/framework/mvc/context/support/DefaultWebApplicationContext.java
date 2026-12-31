@@ -23,6 +23,8 @@ import org.zollty.framework.core.beans.xml.XmlBeanDefinition;
 import org.zollty.framework.core.beans.xml.XmlBeanReader;
 import org.zollty.framework.core.config.IServletContextFileConfig;
 import org.zollty.framework.mvc.handler.support.HttpRequestHandlerMapping;
+import org.zollty.framework.mvc.view.JsonSerializer;
+import org.zollty.framework.mvc.view.JsonView;
 import org.zollty.framework.util.ResourceContext;
 
 /**
@@ -100,8 +102,23 @@ public class DefaultWebApplicationContext extends AbstractWebApplicationContext 
         new ControllerAopAnnotationParser(beanDefListTmp);
         // 解析Controller，绑定URL
         handlerMapping = new HttpRequestHandlerMapping(beanDefListTmp, getConfig());
+        // 注册唯一的 JsonSerializer bean（供 JsonView.of(Object) 使用）
+        initJsonSerializer();
         // 没有用了，释放内存
         beanDefListTmp = null;
+    }
+
+    private void initJsonSerializer() {
+        java.util.Set<JsonSerializer> serializers = getBeansOfType(JsonSerializer.class);
+        if (serializers.size() == 1) {
+            JsonSerializer serializer = serializers.iterator().next();
+            JsonView.setJsonSerializer(serializer);
+            log.info("JsonSerializer registered: {}", serializer.getClass().getName());
+        }
+        else if (serializers.size() > 1) {
+            log.warn("Found {} JsonSerializer beans, ignore all of them! Please keep only one, "
+                    + "or call JsonView.setJsonSerializer() manually.", serializers.size());
+        }
     }
 
     @Override

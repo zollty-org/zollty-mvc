@@ -83,7 +83,7 @@ public class HttpRequestHandlerMapping extends AbstractHandlerMapping {
                     String uri = null;
                     if (array.length == 1) {
                         uri = value;
-                        allowHttpMethods = new String[] { "GET", "POST", "PUT", "DELETE" };
+                        allowHttpMethods = new String[] { "GET", "POST", "PUT", "DELETE", "PATCH" };
                     }
                     else { // length==2
                         allowHttpMethods = MvcUtils.StringSplitUtil.splitByWholeIgnoreEmpty(array[0], "|");
@@ -124,19 +124,29 @@ public class HttpRequestHandlerMapping extends AbstractHandlerMapping {
             for (String value : uriMatch) {
                 String[] array = MvcUtils.StringSplitUtil.splitByWholeIgnoreEmpty(value, ":");
                 String uriPattern = null;
+                int order;
                 if (array.length == 1) {
                     uriPattern = value;
-                    bd.setOrder(AopMapping.DEFAULT_MVC_AOP_MAPPING_ORDER);
-                    bd.setUriPattern(uriPattern);
+                    order = AopMapping.DEFAULT_MVC_AOP_MAPPING_ORDER;
                 }
                 else { // length==2
                     uriPattern = array[1].trim();
-                    bd.setOrder(Integer.valueOf(array[0].trim()));
-                    bd.setUriPattern(uriPattern);
+                    try {
+                        order = Integer.valueOf(array[0].trim());
+                    }
+                    catch (NumberFormatException e) {
+                        throw new IllegalArgumentException("@AopMapping value syntax error, "
+                                + "expected \"[order:]uriPattern\" but the order part \""
+                                + array[0] + "\" is not a number, value=[" + value + "]", e);
+                    }
                 }
+                // 每个模式克隆独立的bean定义（共享同一个拦截器bean实例），避免修改容器中的原始定义
+                AopBeanDefinition target = copyAopBeanDefinition(bd);
+                target.setOrder(order);
+                target.setUriPattern(uriPattern);
+                aopIntercList.add(target);
+                log.info(target);
             }
-            aopIntercList.add(bd);
-            log.info(bd);
         }
 
         // 排序：从小到大
@@ -155,6 +165,31 @@ public class HttpRequestHandlerMapping extends AbstractHandlerMapping {
         }
 
         viewHandlerFactory.setAopIntercList(aopIntercList);
+    }
+
+    /**
+     * 克隆一个 AOP bean 定义（共享同一个拦截器bean实例），用于支持 @AopMapping 多模式数组
+     */
+    private AopBeanDefinition copyAopBeanDefinition(AopBeanDefinition src) {
+        AopBeanDefinition copy;
+        try {
+            copy = src.getClass().getDeclaredConstructor().newInstance();
+        }
+        catch (Throwable t) {
+            throw new NestedRuntimeException(t, "can't copy AopBeanDefinition [{}]",
+                    src.getClassName());
+        }
+        copy.setId(src.getId());
+        copy.setBeanType(src.getBeanType());
+        copy.setMethodName(src.getMethodName());
+        copy.setClassName(src.getClassName());
+        copy.setInterfaceNames(src.getInterfaceNames());
+        copy.setObject(src.getObject());
+        copy.setFinished(src.isFinished());
+        copy.setInjectFields(src.getInjectFields());
+        copy.setInjectMethods(src.getInjectMethods());
+        copy.setDisposeMethod(src.getDisposeMethod());
+        return copy;
     }
 
 }

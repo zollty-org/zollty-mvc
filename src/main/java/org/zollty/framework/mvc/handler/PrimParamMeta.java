@@ -25,7 +25,6 @@ public class PrimParamMeta {
     private final Class<?> paramClass;
     private final String attribute;
     private final boolean setAttr;
-    private String orgValue;
 
     public PrimParamMeta(Class<?> paramClass, String attribute, boolean setAttr) {
         this.paramClass = paramClass;
@@ -54,16 +53,8 @@ public class PrimParamMeta {
         return setAttr;
     }
 
-    /**
-     * @return the orgValue
-     */
-    public String getOrgValue() {
-        return orgValue;
-    }
-
     public Object getValue(HttpServletRequest request) {
-        this.orgValue = request.getParameter(attribute);
-        return MvcUtils.ConvertUtil.convert(this.orgValue, this.getParamClass());
+        return MvcUtils.ConvertUtil.convert(request.getParameter(attribute), this.getParamClass());
     }
 
 }

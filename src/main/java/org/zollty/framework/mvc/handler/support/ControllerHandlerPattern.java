@@ -23,6 +23,7 @@ import org.zollty.framework.mvc.handler.ControllerMeta;
 import org.zollty.framework.mvc.handler.ControllerMethodParamType;
 import org.zollty.framework.mvc.handler.PrimParamMeta;
 import org.zollty.framework.mvc.handler.RequestViewHandler;
+import org.zollty.framework.util.MvcUtils;
 
 /**
  * @author zollty
@@ -56,7 +57,7 @@ class ControllerHandlerPattern {
         if (valueList != null) {
             Map<String, String> paramsMap = new HashMap<String, String>();
             for (int i = 0; i < paramsName.size(); i++) {
-                paramsMap.put(paramsName.get(i), valueList.get(i));
+                paramsMap.put(paramsName.get(i), MvcUtils.PathUtil.decodeUriValue(valueList.get(i)));
             }
             return new RequestViewHandler(meta, paramsMap);
         }

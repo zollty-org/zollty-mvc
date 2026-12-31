@@ -17,14 +17,14 @@
   <groupId>org.zollty</groupId>
   <artifactId>zollty-mvc</artifactId>
   <packaging>jar</packaging>
-  <version>1.8.2</version>
+  <version>1.9.0</version>
   <name>zollty-mvc</name>
   <url>https://github.com/zollty-org/zollty-mvc</url>
   <description>The ZolltyMVC is a lightweight Java MVC Framework. 
   It can help development teams build simple, portable, fast and flexible Java applications.</description>
 
   <properties>
-    <java-version>1.6</java-version>
+    <java-version>1.8</java-version>
   </properties>
 
   <dependencies>
@@ -40,11 +40,12 @@
       <version>1.3</version>
     </dependency>
 
-    <!-- Servlet -->
+    <!-- Servlet (compile against 3.0.1 for javax.servlet.http.Part upload support;
+         runtime still works on Servlet 2.5 containers unless file upload is used) -->
     <dependency>
       <groupId>javax.servlet</groupId>
-      <artifactId>servlet-api</artifactId>
-      <version>2.5</version>
+      <artifactId>javax.servlet-api</artifactId>
+      <version>3.0.1</version>
       <scope>provided</scope>
     </dependency>
 
@@ -88,9 +89,37 @@
 
     <!-- PLUGINS CONFIG -->
     <plugins>
+      <!-- 限制只使用 Java 7 及以下的 JDK API（语法可用 Java 8），防止引入老安卓设备不存在的 API -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>animal-sniffer-maven-plugin</artifactId>
+        <version>1.24</version>
+        <configuration>
+          <signature>
+            <groupId>org.codehaus.mojo.signature</groupId>
+            <artifactId>java17</artifactId>
+            <version>1.0</version>
+          </signature>
+          <ignores>
+            <!-- lambda 影子反序列化是刻意的 Java 8+ 机制，运行时自行判断环境 -->
+            <ignore>java.lang.invoke.*</ignore>
+            <ignore>java.lang.reflect.Executable</ignore>
+          </ignores>
+        </configuration>
+        <executions>
+          <execution>
+            <id>check-java7-api</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>2.3.2</version>
+        <version>3.13.0</version>
         <configuration>
           <source>${java-version}</source>
           <target>${java-version}</target>

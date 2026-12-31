@@ -20,6 +20,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.zollty.framework.mvc.aop.bean.AopBeanDefinition;
 import org.zollty.framework.mvc.handler.ControllerMeta;
 import org.zollty.framework.mvc.handler.RequestViewHandler;
+import org.zollty.framework.util.MvcUtils;
 import org.jretty.log.LogFactory;
 import org.jretty.log.Logger;
 import org.jretty.util.BasicRuntimeException;
@@ -47,11 +48,17 @@ class ViewHandlerFactory {
         }
 
         List<AopBeanDefinition> tempAopIntercList = new ArrayList<AopBeanDefinition>();
+        List<Object> matchedBeans = new ArrayList<Object>();
         for (final AopHandlerPattern ahp : aopHandlerPatternList) {
             AopBeanDefinition ret = ahp.getHandler(servletURI);
             if (ret == null) {
                 continue;
             }
+            // 同一个拦截器bean若被多个模式同时命中，一次请求只执行一次
+            if (matchedBeans.contains(ret.getObject())) {
+                continue;
+            }
+            matchedBeans.add(ret.getObject());
             tempAopIntercList.add(ret);
         }
 
@@ -66,9 +73,13 @@ class ViewHandlerFactory {
 
     private RequestViewHandler getHandlerInner(String servletURI, HttpServletRequest request) {
         // step 1 首先从普通URI Controller定义中去寻找
+        // servletURI 是未解码的原始 requestURI，而开发者写的字面URI（如含中文）不会经过
+        // percent-encoding，若只用原始串比对，这类路由永远匹配不到，故对解码后的URI再比对一次
+        String decodedUri = MvcUtils.PathUtil.decodeUriValue(servletURI);
         for (final RequestViewHandler ch : simpleControllerList) {
             ControllerMeta meta = ch.getMeta();
-            if (meta.getServletURI().equals(servletURI) && meta.allowMethod(request.getMethod())) {
+            if ((meta.getServletURI().equals(servletURI) || meta.getServletURI().equals(decodedUri))
+                    && meta.allowMethod(request.getMethod())) {
                 return ch;
             }
         }

@@ -14,6 +14,7 @@ package org.zollty.framework.mvc.handler;
 
 import static org.jretty.util.ReflectionMethodUtils.invokeMethod;
 
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -21,13 +22,17 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import javax.servlet.ServletException;
+import javax.servlet.ServletContext;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.jretty.log.LogFactory;
 import org.jretty.log.Logger;
 import org.jretty.util.BasicRuntimeException;
+import org.zollty.framework.mvc.ExceptionResolver;
 import org.zollty.framework.mvc.View;
 import org.zollty.framework.mvc.ViewHandler;
 import org.zollty.framework.mvc.aop.MvcJoinPoint;
@@ -37,6 +42,8 @@ import org.zollty.framework.mvc.aop.bean.MvcAfterThrowBeanDefinition;
 import org.zollty.framework.mvc.aop.bean.MvcAroundBeanDefinition;
 import org.zollty.framework.mvc.aop.bean.MvcBeforeBeanDefinition;
 import org.zollty.framework.mvc.aop.bean.MvcBeforeRenderBeanDefinition;
+import org.zollty.framework.mvc.context.WebApplicationContext;
+import org.zollty.framework.mvc.context.WebApplicationContextUtils;
 import org.zollty.framework.mvc.view.ErrorView;
 import org.zollty.framework.util.MvcUtils;
 
@@ -54,11 +61,14 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
 
     List<AopBeanDefinition> aopIntercList = new ArrayList<AopBeanDefinition>();
 
-    List<MvcBeforeBeanDefinition> beforeIntercList;
-    List<MvcAroundBeanDefinition> aroundIntercList;
-    List<MvcBeforeRenderBeanDefinition> beforeRenderIntercList;
-    List<MvcAfterThrowBeanDefinition> afterThrowIntercList;
-    List<MvcAfterBeanDefinition> afterIntercList;
+    // 普通URI的handler是全请求共享的单例，以下列表只在首次设置aopIntercList时初始化一次，
+    // 避免每个请求重建实例字段造成的数据竞争
+    private volatile boolean aopListsInited;
+    private volatile List<MvcBeforeBeanDefinition> beforeIntercList;
+    private volatile List<MvcAroundBeanDefinition> aroundIntercList;
+    private volatile List<MvcBeforeRenderBeanDefinition> beforeRenderIntercList;
+    private volatile List<MvcAfterThrowBeanDefinition> afterThrowIntercList;
+    private volatile List<MvcAfterBeanDefinition> afterIntercList;
 
     public RequestViewHandler(ControllerMeta meta) {
         // Check paramType
@@ -78,34 +88,6 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
 
     @Override
     public View getView(HttpServletRequest request, HttpServletResponse response) {
-
-        if (aopIntercList != null) {
-            beforeIntercList = new ArrayList<MvcBeforeBeanDefinition>();
-            aroundIntercList = new ArrayList<MvcAroundBeanDefinition>();
-            beforeRenderIntercList = new ArrayList<MvcBeforeRenderBeanDefinition>();
-            afterThrowIntercList = new ArrayList<MvcAfterThrowBeanDefinition>();
-            afterIntercList = new ArrayList<MvcAfterBeanDefinition>();
-
-            for (AopBeanDefinition beanDef : aopIntercList) {
-                if (beanDef instanceof MvcBeforeBeanDefinition) {
-                    beforeIntercList.add((MvcBeforeBeanDefinition) beanDef);
-                }
-                else if (beanDef instanceof MvcAroundBeanDefinition) {
-                    aroundIntercList.add((MvcAroundBeanDefinition) beanDef);
-                }
-                else if (beanDef instanceof MvcBeforeRenderBeanDefinition) {
-                    beforeRenderIntercList.add((MvcBeforeRenderBeanDefinition) beanDef);
-                }
-                else if (beanDef instanceof MvcAfterThrowBeanDefinition) {
-                    afterThrowIntercList.add((MvcAfterThrowBeanDefinition) beanDef);
-                }
-                else if (beanDef instanceof MvcAfterBeanDefinition) {
-                    afterIntercList.add((MvcAfterBeanDefinition) beanDef);
-                }
-            }
-            Collections.reverse(aroundIntercList);
-        }
-
         return invokeMvcMethod(request, response);
     }
 
@@ -119,9 +101,42 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
 
     @Override
     public void setAopIntercs(List<AopBeanDefinition> aopIntercList) {
-        if (MvcUtils.CollectionUtil.isNotEmpty(aopIntercList)) {
-            this.aopIntercList = aopIntercList;
+        if (MvcUtils.CollectionUtil.isNotEmpty(aopIntercList) && !aopListsInited) {
+            synchronized (this) {
+                if (!aopListsInited) {
+                    this.aopIntercList = aopIntercList;
+                    initAopIntercLists();
+                    aopListsInited = true;
+                }
+            }
         }
+    }
+
+    private void initAopIntercLists() {
+        beforeIntercList = new ArrayList<MvcBeforeBeanDefinition>();
+        aroundIntercList = new ArrayList<MvcAroundBeanDefinition>();
+        beforeRenderIntercList = new ArrayList<MvcBeforeRenderBeanDefinition>();
+        afterThrowIntercList = new ArrayList<MvcAfterThrowBeanDefinition>();
+        afterIntercList = new ArrayList<MvcAfterBeanDefinition>();
+
+        for (AopBeanDefinition beanDef : aopIntercList) {
+            if (beanDef instanceof MvcBeforeBeanDefinition) {
+                beforeIntercList.add((MvcBeforeBeanDefinition) beanDef);
+            }
+            else if (beanDef instanceof MvcAroundBeanDefinition) {
+                aroundIntercList.add((MvcAroundBeanDefinition) beanDef);
+            }
+            else if (beanDef instanceof MvcBeforeRenderBeanDefinition) {
+                beforeRenderIntercList.add((MvcBeforeRenderBeanDefinition) beanDef);
+            }
+            else if (beanDef instanceof MvcAfterThrowBeanDefinition) {
+                afterThrowIntercList.add((MvcAfterThrowBeanDefinition) beanDef);
+            }
+            else if (beanDef instanceof MvcAfterBeanDefinition) {
+                afterIntercList.add((MvcAfterBeanDefinition) beanDef);
+            }
+        }
+        Collections.reverse(aroundIntercList);
     }
 
     private View invokeMvcMethod(HttpServletRequest request, HttpServletResponse response) {
@@ -146,7 +161,7 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
 
                 int pos = MvcUtils.CollectionUtil.checkDuplication(tempIntercs);
                 if (pos != -1) {
-                    LOG.warn("\"{}\" in [{}] is duplicate~! Framework auto removed the last one.",
+                    LOG.warn("\"{}\" in [{}] is duplicate~! Framework auto removed the first one.",
                             tempIntercs.get(pos), meta.getObject().getClass());
                     tempIntercs.remove(pos);
                 }
@@ -161,12 +176,18 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
         catch (InvocationTargetException e) {
             Throwable t = getTargetException(e);
             View v = doAfterThrow(request, response, t);
+            if (v == null) {
+                v = resolveByExceptionResolver(request, response, t);
+            }
 
             return v != null ? v : new ErrorView(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     t, ErrorView.HTTP_ERR_500_CTRLLER_ERR);
         }
         catch (Throwable e) {
             View v = doAfterThrow(request, response, e);
+            if (v == null) {
+                v = resolveByExceptionResolver(request, response, e);
+            }
             return v != null ? v : new ErrorView(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e,
                     ErrorView.HTTP_ERR_500_CTRLLER_ERR);
         }
@@ -370,7 +391,8 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
     }
 
     @SuppressWarnings("unchecked")
-    private Object[] getInvokeParams(HttpServletRequest request, HttpServletResponse response) {
+    private Object[] getInvokeParams(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
 
         PrimParamMeta[] paramMetaPrims = meta.getParamMetaPrims();
         BeanParamMeta[] paramMetaBeans = meta.getParamMetaBeans();
@@ -418,6 +440,13 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
                     request.setAttribute(pb.getAttribute(), p[i]); // 默认行为：注入到request中
                 }
                 break;
+            case HttpParamPart:
+                PrimParamMeta pp = paramMetaPrims[i];
+                p[i] = PartParamResolver.getPart(request, pp.getAttribute());
+                if (pp.isSetAttr()) {
+                    request.setAttribute(pp.getAttribute(), p[i]); // 默认行为：注入到request中
+                }
+                break;
             case HttpParamBasic:
                 PrimParamMeta b = paramMetaPrims[i];
                 p[i] = b.getValue(request);
@@ -430,6 +459,60 @@ public class RequestViewHandler implements ViewHandler, ViewHandlerAopSupport {
         return p;
     }
     
+    /**
+     * 调用容器中唯一的 ExceptionResolver bean 解析异常；
+     * 容器无 ExceptionResolver 或存在多个实现时返回 null，走框架默认的 ErrorView 处理。
+     * 查找结果按 WebApplicationContext 缓存（异常路径不值得每次全表扫描 beanMap）。
+     */
+    private View resolveByExceptionResolver(HttpServletRequest request,
+            HttpServletResponse response, Throwable t) {
+        try {
+            ServletContext sc = request.getServletContext();
+            if (sc == null) {
+                return null;
+            }
+            WebApplicationContext ctx = WebApplicationContextUtils.getWebApplicationContext(sc);
+            if (ctx == null) {
+                return null;
+            }
+            ExceptionResolver resolver = findExceptionResolver(ctx);
+            if (resolver == null) {
+                return null;
+            }
+            return resolver.resolveException(request, response,
+                    meta.getMethod(), t);
+        }
+        catch (NoSuchMethodError e) {
+            // Servlet 2.5 容器的 HttpServletRequest 无 getServletContext() 方法
+            return null;
+        }
+        catch (Throwable e) {
+            LOG.error(e, "ExceptionResolver invoke failed");
+            return null;
+        }
+    }
+
+    private static final Object EXCEPTION_RESOLVER_LOCK = new Object();
+    private static volatile ExceptionResolver cachedExceptionResolver;
+    private static volatile WebApplicationContext cachedExceptionResolverCtx;
+
+    private static ExceptionResolver findExceptionResolver(WebApplicationContext ctx) {
+        ExceptionResolver resolver = cachedExceptionResolver;
+        if (cachedExceptionResolverCtx == ctx) {
+            return resolver; // 可能为null：该ctx已确认无唯一解析器，不再重复扫描
+        }
+        synchronized (EXCEPTION_RESOLVER_LOCK) {
+            if (cachedExceptionResolverCtx == ctx) {
+                return cachedExceptionResolver;
+            }
+            Set<ExceptionResolver> resolvers = ctx.getBeansOfType(ExceptionResolver.class);
+            resolver = resolvers.size() == 1 ? resolvers.iterator().next() : null;
+            cachedExceptionResolver = resolver;
+            cachedExceptionResolverCtx = ctx;
+            return resolver;
+        }
+    }
+
     /**
      * 递归获取反射invoke的真实异常（TargetException）
      */

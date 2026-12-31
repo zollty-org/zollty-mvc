@@ -86,8 +86,8 @@ abstract public class AbstractStaticResourceView implements View {
 
         MIME.put("doc", "application/msword");
         MIME.put("docx", "application/msword");
-        MIME.put("wps", "application/application/vnd.ms-works");
-        MIME.put("ppt", "application/application/vnd.ms-powerpoint");
+        MIME.put("wps", "application/vnd.ms-works");
+        MIME.put("ppt", "application/vnd.ms-powerpoint");
 
         MIME.put("pdf", "application/pdf");
         MIME.put("jpe", "image/jpeg");

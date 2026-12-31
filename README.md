@@ -1,18 +1,49 @@
-ZolltyMVC 
-----------------------------
+ZolltyMVC
+==========================
 
-A lightweight Java MVC Framework. 
-It can help development teams build simple, portable, fast and flexible Java applications.
- 
-#### 1. Dependency Injection and Inversion of Control （Concise and Powerful）
+[![CodeQL](https://github.com/zollty-org/zollty-mvc/actions/workflows/codeql.yml/badge.svg)](https://github.com/zollty-org/zollty-mvc/actions/workflows/codeql.yml)
 
-ZolltyMVC Framework support Java Beans management, through xml config or code annotation you can define bean instances, and inject bean instances into other bean instances.
+**A lightweight Java MVC framework — one jar, sub-second startup, no heavyweight dependencies.** It can help development teams build **simple, portable, fast and flexible Java applications.**
 
-Its DI function is very powerful, include common usages like Spring, and also support advanced usages, such as create bean using method's return value, inject beans for method parameter...
-  
-Its BeanFactory is highly extensible, support ClassPathXmlApplicationContext, ClassPathAnnotationApplicationContext, WebXmlApplicationContext, and so on. 
- 
-#### 2. Lightweight MVC Framework support RESTful web service （Easy and very efficient）
+一个 jar、亚秒级启动、无强制第三方依赖的轻量级 Java MVC 框架。
+自 2013 年 6 月首个版本开源，持续维护迭代至今（当前 v1.9.0）。
+
+## 主要特性
+
+| 模块 | 特性 |
+|------|------|
+| **IoC / DI** | XML + 注解双模式；构造注入、属性注入、静态工厂 / 实例工厂方法生成 bean；集合类型、`${...}` 占位符、XML `<import>` 引入 |
+| **Controller** | `@Controller` / `@RequestMapping`；`"POST:/uri"` 方法限定写法（GET/POST/PUT/DELETE/PATCH）；URI 模板变量 `{v}`（单段）与 `[v]`（多段）；`@URIParam` / `@HttpParam`（可直接绑定 `Part` 文件上传）；请求参数自动绑定 POJO |
+| **URI 匹配** | 自研 **ZolltyPathMatcher**，比 Spring 使用的 AntPathMatcher 快约一个数量级；支持模糊匹配与 URI 参数提取 |
+| **AOP / 拦截器** | Controller 层五阶段切面（`@CBefore` / `@CAfter` / `@CAround` / `@CAfterThrow` / `@CBeforeRender`）；**不依赖 AspectJ / CGLIB，零代理**；支持 URI 模式全局拦截器（order 排序，多模式数组） |
+| **视图** | 9 种内置视图（JSP / JSON / HTML / Text / Forward / Redirect / Blank / Error / StaticResource）；`JsonView.of(Object)` 配合可插拔 `JsonSerializer` SPI 直接输出对象；自定义 View 只需实现一个 `render` 方法 |
+| **集成与共存** | 可与 Spring、Struts 同一 webapp 并存；Servlet 可直接互转；Web 项目（class/html/css/js）打包为一个 jar 使用（Webjar）；可在 Android 上随 App 内嵌运行（无代理设计，Dalvik 上无需字节码插桩） |
+| **扩展点** | `BeanFactory` / `BeanReader` / `HandlerMapping` / `View` / `JsonSerializer` / `ExceptionResolver` 均为可替换接口，框架组件只是默认实现 |
+
+各特性的用法与完整示例见 [docs/features/](docs/features/ioc-di.md) 系列文档。
+
+## 快速一览
+
+```java
+@Controller
+public class HelloWorldController {
+
+    @Inject                                   // IoC 容器注入
+    private DiService diService;
+
+    // 限定 POST，URI 模板参数
+    @RequestMapping("POST:/user/{name}")
+    public View hello(@URIParam("name") String name) {
+        return new JsonView("{\"msg\":\"Hello " + name + "\"}");
+    }
+}
+```
+
+5 分钟上手：[docs/getting-started.md](docs/getting-started.md) · 完整可运行示例：[zollty-mvc-demo](https://github.com/zollty/zollty-mvc-demo)
+
+## 关键优势，差异化特点
+
+#### 1. Lightweight MVC Framework support RESTful web service （Easy and very efficient）
 
 Only **one jar**, much more lightweight than Spring and Struts Framework! 强调一下：速度飞快！（一个案例：一个简单OA项目，用ZolltyMVC启动只需要320毫秒-“启动不足一秒”，而用SpringBoot启动需要34秒！）
 
@@ -21,6 +52,10 @@ Support REST-ful, nice url customization. Its URI matching algorithm is very eff
 The URI matching also support approximate matching（模糊匹配）, and extracting parameters from URI. There are many nice functions.
 
 It's ease to use. Through long term practice and research, after many improvements, we have taken that flexibility to extremes! Its usage is much easier than Spring or Struts Framework, you will like it!
+
+#### 2. Dependency Injection and Inversion of Control （Concise and Powerful）
+
+ZolltyMVC Framework support Java Beans management, through xml config or code annotation you can define bean instances, and inject bean instances into other bean instances. 
 
 #### 3. Interceptor and Aspect-Oriented Programming （Practical）
 
@@ -59,9 +94,9 @@ ZolltyMVC框架能替代SpringMVC的绝大多数常用功能！
 
 得益于ZolltyMVC的简洁、灵活和高可DIY性，自1.7版本，它已经可以完美运行在Android系统上（从 Android 1.6 到最新的 Android 9.0 都可以）。
 
-
-ZolltyMVC设计初衷（2013）
 --------------------------
+
+## ZolltyMVC设计初衷（2013）
 
 #### 1. SSH框架的地位不在，Spring越来越复杂，支持RESTful的轻量级框架开始发展
 
@@ -92,167 +127,31 @@ ZolltyMVC相比其他框架，没有历史包袱，要足够简单、实用、�
   3.  ZolltyMVC要足够简单、足够顺手，让开发者无需记忆太多API，写起代码来飞快。经过我不断的尝试和改进，许多功能和API达到了简洁易用的效果。比如限制Controller的某个方法只能通过POST方式访问，则在Method上直接注解定义为：@RequestMapping("POST:/rest/api/login")，`这个独创的方法来源于写代码时的灵感`。另外，之所以采用了像RequestMapping这样的名字，其实是为了和Spring的使用习惯保持一致，让新手容易上手。
 
 
---------------------------
+
+## 为什么不是"又一个 Spring"
+
+- **体量**：一个 jar 覆盖 IoC + MVC + 拦截器 + 视图，无强制第三方依赖（不引 AspectJ、CGLIB、JSON 库）
+- **速度**：作者真实项目实测——简单 OA 项目 ZolltyMVC 启动 **320ms**，SpringBoot 启动 **34s**
+- **可读**：整个框架一个人一下午能读完源码，行为看得见、问题摸得着
+- **零成本迁移**：刻意沿用 Spring 的使用习惯（`@Controller` / `@RequestMapping` 命名一致），Spring 用户上手只差改 import
+
+**适用**：中小型项目、嵌入式 / 内嵌场景（包括 Android 内嵌）、需要秒级启动的服务、教学与架构研读。
+**不适用**：需要 Spring 生态全家桶（Security / Cloud / 事务全家桶）的大型企业项目。
 
 
-How to use it 
----------------------------------------
+## 文档
 
-##### a controller demo 
-
-```java
-@Controller
-public class HelloWorldController {
- 
-     // 属性注入，支持按类型注入
-    @Inject
-    private DiService diService;
-    
-    @Inject("diService")
-    private DiService anOtherDiService;
-    
-    @RequestMapping("/hello-json")
-    public View helloJosn() {
-    
-        // Return a JSON View
-        return new JsonView(jsonString);
-    }
-    
-    // Only allow GET method 
-    @RequestMapping("GET:/hello-jsp")
-    public View helloJsp() {
-    
-        // Return a JSP View
-        return new JspView("/lesson1/hello.jsp");
-    }
-    
-    // Get param from URI
-    @RequestMapping("/user/{name}")
-    public View helloSomeOne(@URIParam("name") String name) {
-        
-        // Return a Plain Text View
-        return new TextView("Hello "+ name);
-    }
-    
-}
-```
-
-#### 支持Xml方式配置各种bean
-
-* 支持类型自动识别，支持 ref 属性 或者 ref标签 引入其他bean
-
-```xml
-  <bean id="jack" class="com.zollty.mvcdemo.beans.Student">
-    <property name="name" value="jack" />
-    <property name="clasz" ref="clasz0732" />
-  </bean>
-  
-  <bean id="clasz0732" class="com.zollty.mvcdemo.beans.Class">
-    <property name="id" value="10045348540" />
-    <property name="name" value="07-3-1" />
-  </bean>
-```
-
-* 支持数组（List）、Map、Array、Set等
-
-```xml
-  <bean id="shelf" class="com.zollty.mvcdemo.beans.BookShelf">
-    <property name="id" value="0732" />
-    <property name="books">
-      <list>
-        <value>spring</value>
-        <value>docker</value>
-      </list>
-    </property>
-  </bean>
-```
-
-* 支持构造函数（Constructor）生成bean实例
-
-```xml
-  <bean id="foo" class="com.zollty.mvcdemo.beans.Foo">
-    <constructor>
-      <value>180</value>
-      <value>jdbc/zollty</value>
-    </constructor>
-    <property name="name" value="docker"></property>
-  </bean>
-```
-
-* 支持通过静态方法（Static Method）生成bean实例
-
-```xml
-  <bean id="foo" class="com.zollty.mvcdemo.StaticBuilder#buildFoo">
-    <constructor>
-      <value>180</value>
-      <value>docker</value>
-    </constructor>
-  </bean>
-```
-
-* 支持通过非静态方法（Method）生成bean实例 （使用已实例化的宿主bean对象）
-
-```xml
-  <bean id="fooBuilder" class="com.zollty.mvcdemo.FooBuilder">
-  </bean>
-
-  <bean id="foo" class="fooBuilder#build">
-    <constructor>
-      <value>black</value>
-      <value>260.01</value>
-    </constructor>
-  </bean>
-```
-
-* 支持通过非静态方法（Method）生成bean实例 （自动实例化宿主bean对象）
-
-```xml
-  <bean id="car" class="com.zollty.mvcdemo.CarFactory#build">
-    <property name="color" value="black" />
-    <property name="speed" value="260.01" />
-  </bean>
-
-  <bean id="car" class="com.zollty.mvcdemo.CarFactory#build">
-    <constructor>
-      <value>black</value>
-      <value>260.01</value>
-    </constructor>
-  </bean>
-
-  <bean id="car" class="com.zollty.mvcdemo.CarFactory#build">
-    <constructor>
-      <value>black</value>
-      <value>260.01</value>
-      <ref bean="driver" />
-    </constructor>
-  </bean>
-```
-
-* 支持引入其他xml文件
-
-```xml
-<import resource="classpath:unittest-beans-2.xml" />
-```
-
-* 还有其他许多功能，此处不再一一介绍，具体参见 [zolltymvc-beans.xsd](http://assets.zollty.com/misc/p/schema/zolltymvc-beans-1.3.xsd) 和 Demo。
-
-See the XML Schema and use it to validate your XML configuration: 
-
- http://assets.zollty.com/misc/p/schema/zolltymvc-beans-1.3.xsd
-
-
-## See the docs for more details  
-
-Quik learn, see [docs pages](https://github.com/zollty-org/zollty-mvc/tree/master/docs)
-
-Quik start, see [zollty-mvc-demo](https://github.com/zollty/zollty-mvc-demo)
-
+* 入门与学习路径：[docs/getting-started.md](docs/getting-started.md)
+* 功能文档：[IoC/DI](docs/features/ioc-di.md) · [Controller 与路由](docs/features/controller.md) · [视图](docs/features/views.md) · [拦截器与 AOP](docs/features/interceptor.md) · [集成与共存](docs/features/integration.md)
+* 设计说明：[设计初衷与取舍](docs/explanation/design-origin.md) · [AOP 设计](docs/AOP-design.md)
+* XML Schema（配置校验用）：http://assets.zollty.com/misc/p/schema/zolltymvc-beans-1.3.xsd
 
 License
 --------------------------
 
-ZolltyMVC is Open Source software released under the GNU GENERAL PUBLIC LICENSE Version 2.0 ([GPL 2.0](http://www.gnu.org/licenses/old-licenses/gpl-2.0.html)).
+ZolltyMVC is Open Source software released under the [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0).
 
+> 历史版本（v1.8.2 及更早）以 [GPL 2.0](http://www.gnu.org/licenses/old-licenses/gpl-2.0.html) 发布，按其原授权仍有效。
 
 Contribution
 --------------------------
@@ -262,4 +161,3 @@ We are actively looking for contributors, so if you have any ideas, bug reports,
 Author(s):
 
 * zollty (Zollty Tsou) <zolltytsou@gmail.com>
-

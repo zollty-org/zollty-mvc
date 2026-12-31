@@ -56,27 +56,13 @@ class MvcConvertUtils {
      */
     @SuppressWarnings("unchecked")
     public static <T> T convert(String value, Class<T> classType) {
-        Object ret = null;
         ParseValue p = classType == null ? null : commonTypeClassMap.get(classType);
-        if (p != null)
-            ret = p.parse(value);
-        else {
-            if (MvcUtils.VerifyUtil.isInteger(value)) {
-                ret = Integer.parseInt(value);
-            }
-            else if (MvcUtils.VerifyUtil.isLong(value)) {
-                ret = Long.parseLong(value);
-            }
-            else if (MvcUtils.VerifyUtil.isDouble(value)) {
-                ret = Double.parseDouble(value);
-            }
-            else if (MvcUtils.VerifyUtil.isFloat(value)) {
-                ret = Float.parseFloat(value);
-            }
-            else
-                ret = value;
+        if (p == null) {
+            throw new IllegalArgumentException("unsupported target type for convert: "
+                    + (classType == null ? "null" : classType.getName())
+                    + ", value=[" + value + "]");
         }
-        return (T) ret;
+        return (T) p.parse(value);
     }
 
     /**
@@ -87,27 +73,33 @@ class MvcConvertUtils {
      */
     @SuppressWarnings("unchecked")
     public static <T> T convert(String value, String classTypeName) {
-        Object ret = null;
         ParseValue p = classTypeName == null ? null : commonTypeStringMap.get(classTypeName);
-        if (p != null)
-            ret = p.parse(value);
-        else {
-            if (MvcUtils.VerifyUtil.isInteger(value)) {
-                ret = Integer.parseInt(value);
-            }
-            else if (MvcUtils.VerifyUtil.isLong(value)) {
-                ret = Long.parseLong(value);
-            }
-            else if (MvcUtils.VerifyUtil.isDouble(value)) {
-                ret = Double.parseDouble(value);
-            }
-            else if (MvcUtils.VerifyUtil.isFloat(value)) {
-                ret = Float.parseFloat(value);
-            }
-            else
-                ret = value;
+        if (p != null) {
+            return (T) p.parse(value);
         }
-        return (T) ret;
+        if (classTypeName != null) {
+            throw new IllegalArgumentException("unsupported target type for convert: "
+                    + classTypeName + ", value=[" + value + "]");
+        }
+        // 兼容历史用法：XML <property value="..."/> 未指定 type 属性时（typeName为null），
+        // 按字符串内容猜测基础类型
+        return (T) guessByValue(value);
+    }
+
+    private static Object guessByValue(String value) {
+        if (MvcUtils.VerifyUtil.isInteger(value)) {
+            return Integer.parseInt(value);
+        }
+        if (MvcUtils.VerifyUtil.isLong(value)) {
+            return Long.parseLong(value);
+        }
+        if (MvcUtils.VerifyUtil.isDouble(value)) {
+            return Double.parseDouble(value);
+        }
+        if (MvcUtils.VerifyUtil.isFloat(value)) {
+            return Float.parseFloat(value);
+        }
+        return value;
     }
     
     

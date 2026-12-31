@@ -55,7 +55,7 @@ abstract public class HttpRequestHandler extends HttpServletBean {
 
         if (handler == null) { // 没有找到处理器 404
             new ErrorView(HttpServletResponse.SC_NOT_FOUND, null, request.getRequestURI()
-                    + " not found.").render(request, response);;
+                    + " not found.").render(request, response);
             return;
         }
 
@@ -70,21 +70,44 @@ abstract public class HttpRequestHandler extends HttpServletBean {
             handler.doAtfer(request, response);
             return;
         }
-        
+
         try {
             v.render(request, response);
         }
         catch (Throwable t) {
             new ErrorView(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, t,
                     ErrorView.HTTP_ERR_500_RENDER_ERR).render(request, response);
+            handler.doAtfer(request, response);
+            return;
         }
-        
+
+        // View既没渲染出内容也没提交response（如自定义View漏写响应），按500处理
+        if (!response.isCommitted()) {
+            new ErrorView(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, null,
+                    ErrorView.HTTP_ERR_500_RESPONSE_NOT_COMMIT).render(request, response);
+        }
+
         handler.doAtfer(request, response);
-        
+
     }
     
 
     // ------------Override the HttpServlet's methods ---------------------
+
+    /**
+     * 让 PATCH 等 HttpServlet 默认不支持的方法也能进入统一分发入口
+     * （HttpServlet.service 对未覆写的方法默认返回 501）
+     */
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        if ("PATCH".equals(request.getMethod())) {
+            dispatcher(request, response);
+        }
+        else {
+            super.service(request, response);
+        }
+    }
 
     @Override
     public void doGet(HttpServletRequest request, HttpServletResponse response)

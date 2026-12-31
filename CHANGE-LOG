@@ -118,3 +118,19 @@ Changes in version 1.8.0.RELEASE         (2019-11-21)
 -------------------------------------
 1. Support system placeholder in config value. e.g. ${catalina.base:-target}/logs, use the token ":-" specify a default value.
 
+
+Changes in version 1.9.0.RELEASE         (2026-12-27)
+-------------------------------------
+1. License changed to Apache License 2.0 from this version on (historical versions were GPL-2.0, see the LICENSE file).
+2. Support HTTP PATCH method (previously the container returned 501).
+3. Support file upload: bind javax.servlet.http.Part with @HttpParam, no extra dependency.
+   Requires a Servlet 3.0+ container and <multipart-config> on the DispatcherServlet.
+   Note: compile dependency upgraded to javax.servlet-api 3.0.1 (provided scope);
+   other functions still run on Servlet 2.5 containers.
+4. JsonView.of(Object): output object as JSON via the new pluggable JsonSerializer SPI
+   (register a @Component bean implementing JsonSerializer, or call JsonView.setJsonSerializer()).
+5. New global ExceptionResolver SPI: register a @Component bean implementing ExceptionResolver
+   to convert controller exceptions into a custom View (runs after @CAfterThrow, before the
+   default 500 ErrorView; return null to fall back).
+
+

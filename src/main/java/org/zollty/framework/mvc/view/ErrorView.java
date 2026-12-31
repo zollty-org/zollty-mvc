@@ -13,8 +13,6 @@
 package org.zollty.framework.mvc.view;
 
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
-import java.net.URLDecoder;
 import java.util.Date;
 
 import javax.servlet.http.HttpServletRequest;
@@ -126,7 +124,36 @@ public class ErrorView implements View {
             LOG.error("[MVC ERROR]: [{}] {} {}", errorCode, msg, MvcUtils.ExceptionUtil.getStackTraceStr(e));
         }
 
-        return "{\"errorCode\":\"" + errorCode + "\",\"errorMsg\":\"" + sb.toString() + "\"}";
+        return "{\"errorCode\":\"" + errorCode + "\",\"errorMsg\":\""
+                + jsonEscape(sb.toString()) + "\"}";
+    }
+
+    /**
+     * JSON 字符串转义：异常消息可能含有引号、换行、反斜杠等字符，
+     * 不转义会产出非法 JSON（errorMsg 可控时还会造成 JSON 注入）。
+     */
+    private static String jsonEscape(String s) {
+        StringBuilder sb = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+            case '"': sb.append("\\\""); break;
+            case '\\': sb.append("\\\\"); break;
+            case '\b': sb.append("\\b"); break;
+            case '\f': sb.append("\\f"); break;
+            case '\n': sb.append("\\n"); break;
+            case '\r': sb.append("\\r"); break;
+            case '\t': sb.append("\\t"); break;
+            default:
+                if (c < 0x20) {
+                    sb.append(String.format("\\u%04x", (int) c));
+                }
+                else {
+                    sb.append(c);
+                }
+            }
+        }
+        return sb.toString();
     }
     
     
@@ -142,32 +169,27 @@ public class ErrorView implements View {
         }
 
         StringBuilder ret = new StringBuilder();
-        try {
-            ret.append("<!DOCTYPE html><html><head><title>Server Error ")
-                    .append(status == -1 ? "" : Integer.toString(status))
-                    .append("</title></head><body>").append("<h2>HTTP ERROR ")
-                    .append(status == -1 ? "" : Integer.toString(status)).append("</h2><div>");
+        ret.append("<!DOCTYPE html><html><head><title>Server Error ")
+                .append(status == -1 ? "" : Integer.toString(status))
+                .append("</title></head><body>").append("<h2>HTTP ERROR ")
+                .append(status == -1 ? "" : Integer.toString(status)).append("</h2><div>");
 
-            if (MvcUtils.StringUtil.isNotEmpty(msg)) {
-                ret.append(MvcUtils.StringUtil.simpleHtmlEscape(URLDecoder.decode(msg, "UTF-8")));
-            }
-            if (e != null) {
-                ret.append("&nbsp;(See: <a href=\"javascript:alert('")
-                        .append(MvcUtils.ExceptionUtil.getExceptionProfile(e, 200).replaceAll("'", "\\\\\'").replaceAll("\"", "\\\\\'"))
-                        .append("');\" title=\"The Error Code\">")
-                        .append(errorCode != null ? errorCode : Integer.toString(status))
-                        .append("</a>)");
-            }
+        if (MvcUtils.StringUtil.isNotEmpty(msg)) {
+            ret.append(MvcUtils.StringUtil.simpleHtmlEscape(MvcUtils.PathUtil.decodeUriValue(msg)));
+        }
+        if (e != null) {
+            // 异常详情不拼进 javascript: URL（存在被反斜杠等字符绕过转义的 XSS 风险），
+            // 仅展示错误码，详情看服务端日志或自定义 errorPage（e 已放入 request attribute）
+            ret.append("&nbsp;(Error Code: ")
+                    .append(errorCode != null ? errorCode : Integer.toString(status))
+                    .append(", see server log)");
+        }
 
-            ret.append("</div><hr/>")
-                    .append("<div style=\"font-style: italic; font-family: Baskerville, 'Group Old Style', Palatino, 'Book Antiqua', serif;\">")
-                    .append("<small>Created-By: ZolltyMVC Framework ")
-                    .append(MvcUtils.DATEFORMAT.format(new Date()))
-                    .append("</small></div></body></html>");
-        }
-        catch (UnsupportedEncodingException e) {
-            LOG.error(e);
-        }
+        ret.append("</div><hr/>")
+                .append("<div style=\"font-style: italic; font-family: Baskerville, 'Group Old Style', Palatino, 'Book Antiqua', serif;\">")
+                .append("<small>Created-By: ZolltyMVC Framework ")
+                .append(MvcUtils.DATEFORMAT.format(new Date()))
+                .append("</small></div></body></html>");
 
         return ret.toString();
     }

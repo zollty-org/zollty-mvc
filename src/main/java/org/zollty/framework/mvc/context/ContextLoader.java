@@ -61,6 +61,10 @@ public class ContextLoader {
      */
     private WebApplicationContext context;
 
+    private ServletContext servletContext;
+
+    private ClassLoader contextClassLoader;
+
     public WebApplicationContext initWebApplicationContext(ServletContext servletContext) {
 
         if (servletContext.getAttribute(
@@ -85,6 +89,9 @@ public class ContextLoader {
 
             servletContext.setAttribute(
                     WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE, this.context);
+
+            this.servletContext = servletContext;
+            this.contextClassLoader = ccl;
 
             if (ccl == ContextLoader.class.getClassLoader()) {
                 currentContext = this.context;
@@ -140,11 +147,23 @@ public class ContextLoader {
     }
     
     /**
-     * Close the context.
+     * Close the context. 热部署场景必须同步清理静态引用和 context attribute，
+     * 否则 webapp ClassLoader 会被 currentContextPerThread 永久持有，造成内存泄漏。
      */
     public void close() {
-        if (context != null) {
-            context.close();
+        if (context == null) {
+            return;
+        }
+        context.close();
+        if (servletContext != null) {
+            servletContext.removeAttribute(
+                    WebApplicationContext.ROOT_WEB_APPLICATION_CONTEXT_ATTRIBUTE);
+        }
+        if (contextClassLoader == ContextLoader.class.getClassLoader()) {
+            currentContext = null;
+        }
+        else if (contextClassLoader != null) {
+            currentContextPerThread.remove(contextClassLoader);
         }
     }
     

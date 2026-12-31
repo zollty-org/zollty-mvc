@@ -161,7 +161,13 @@ public class ControllerMeta {
             if (anno != null) {
                 if (anno.annotationType().equals(HttpParam.class)) {
                     HttpParam httpParam = (HttpParam) anno;
-                    if (MvcUtils.ConvertUtil.canConvert(paraTypes[i]) != null) {
+                    if ("javax.servlet.http.Part".equals(paraTypes[i].getName())) {
+                        // 上传文件参数（Servlet 3.0+），用字符串比较以避免在Servlet 2.5容器加载Part类
+                        paramMetaPrims[i] = new PrimParamMeta(paraTypes[i], httpParam.value(),
+                                httpParam.setAttr());
+                        paramType[i] = ControllerMethodParamType.HttpParamPart;
+                    }
+                    else if (MvcUtils.ConvertUtil.canConvert(paraTypes[i]) != null) {
                         // 数据类型为主要类型，可以直接转换，比如int、Long等
                         paramMetaPrims[i] = new PrimParamMeta(paraTypes[i], httpParam.value(),
                                 httpParam.setAttr());
@@ -172,6 +178,16 @@ public class ControllerMeta {
                         BeanParamMeta paramMetaInfo = new BeanParamMeta(paraTypes[i],
                                 MvcUtils.ReflectUtil.getSetterMethods(paraTypes[i]),
                                 httpParam.value());
+                        // 启动期校验实例化：无默认构造的POJO否则要到请求期才报错
+                        try {
+                            paramMetaInfo.newParamInstance();
+                        }
+                        catch (Exception e) {
+                            throw new IllegalArgumentException("@HttpParam bean parameter ["
+                                    + paraTypes[i].getName()
+                                    + "] can't be instantiated (requires a no-arg constructor), method="
+                                    + method, e);
+                        }
                         paramMetaBeans[i] = paramMetaInfo;
                         paramType[i] = ControllerMethodParamType.HttpParamBean;
                     }
@@ -181,6 +197,11 @@ public class ControllerMeta {
                         URIParam pv = (URIParam) anno;
                         paramMetaPrims[i] = new PrimParamMeta(paraTypes[i], pv.value(), false);
                         paramType[i] = ControllerMethodParamType.URIParam;
+                    }
+                    else {
+                        throw new IllegalArgumentException("@URIParam only supports basic types "
+                                + "(int/long/String...) but found [" + paraTypes[i].getName()
+                                + "], method=" + method);
                     }
                 }
             }

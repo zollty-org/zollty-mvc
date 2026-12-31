@@ -28,6 +28,8 @@ public enum ControllerMethodParamType {
     /** HttpServletResponse */
     HttpServletResponse,
     /** URIParam注解的 URI参数 */
-    URIParam;
-    
+    URIParam,
+    /** HttpParam注解的 上传文件类型（javax.servlet.http.Part，Servlet 3.0+） */
+    HttpParamPart;
+
 }

@@ -35,7 +35,13 @@ public class RedirectView implements View {
     @Override
     public void render(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        response.sendRedirect(request.getContextPath() + uri);
+        if (uri.startsWith("/")) {
+            response.sendRedirect(request.getContextPath() + uri);
+        }
+        else {
+            // 绝对地址或相对地址直接跳转，不能再拼 contextPath（否则产生 "/apphttp://..." 这类坏地址）
+            response.sendRedirect(uri);
+        }
     }
 
 }

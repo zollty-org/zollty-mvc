@@ -30,10 +30,33 @@ import org.zollty.framework.util.MvcUtils;
 public class JsonView implements View {
 
     private static String encoding;
+    private static volatile JsonSerializer jsonSerializer;
+
+    /** 预渲染好的JSON字符串 */
     private final String jsonStr;
+    /** 待序列化对象（JsonView.of 方式创建时使用） */
+    private final Object jsonData;
 
     public JsonView(String jsonStr) {
         this.jsonStr = jsonStr;
+        this.jsonData = null;
+    }
+
+    private JsonView(Object jsonData) {
+        this.jsonStr = null;
+        this.jsonData = jsonData;
+    }
+
+    /**
+     * 输出对象对应的JSON（由注册的 JsonSerializer 序列化）。
+     * 框架不内置JSON库，需注册一个 @Component 的 JsonSerializer bean，
+     * 或调用 {@link #setJsonSerializer(JsonSerializer)}，否则渲染时报错。
+     *
+     * @param data 待序列化的对象
+     * @since 1.9.0
+     */
+    public static JsonView of(Object data) {
+        return new JsonView(data);
     }
 
     public String getJsonStr() {
@@ -44,15 +67,48 @@ public class JsonView implements View {
     public void render(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         if (jsonStr != null) {
-            response.setCharacterEncoding(getEncoding());
-            response.setHeader("Content-Type", "application/json; charset=" + getEncoding());
-            PrintWriter writer = response.getWriter();
-            try {
-                writer.print(jsonStr);
-            } finally {
-                MvcUtils.IOUtil.closeIO(writer);
-            }
+            renderJsonStr(jsonStr, response);
         }
+        else {
+            // JsonView.of(null) 也交给序列化器处理（约定输出 "null"），而不是渲染成空 body
+            renderJsonStr(toJsonString(jsonData), response);
+        }
+    }
+
+    private void renderJsonStr(String json, HttpServletResponse response)
+            throws ServletException, IOException {
+        response.setCharacterEncoding(getEncoding());
+        response.setHeader("Content-Type", "application/json; charset=" + getEncoding());
+        PrintWriter writer = response.getWriter();
+        try {
+            writer.print(json);
+        } finally {
+            MvcUtils.IOUtil.closeIO(writer);
+        }
+    }
+
+    private static String toJsonString(Object data) {
+        JsonSerializer serializer = jsonSerializer;
+        if (serializer == null) {
+            throw new IllegalStateException(
+                    "JsonView.of(Object) requires a JsonSerializer. Register one @Component bean "
+                            + "implementing org.zollty.framework.mvc.view.JsonSerializer, "
+                            + "or call JsonView.setJsonSerializer(serializer).");
+        }
+        return serializer.toJson(data);
+    }
+
+    /**
+     * 注册 JSON 序列化器（供 {@link #of(Object)} 使用）；
+     * 容器中唯一的 JsonSerializer bean 会被框架自动注册
+     * @since 1.9.0
+     */
+    public static void setJsonSerializer(JsonSerializer serializer) {
+        JsonView.jsonSerializer = serializer;
+    }
+
+    public static JsonSerializer getJsonSerializer() {
+        return jsonSerializer;
     }
 
     public static void setEncoding(String encoding) {
